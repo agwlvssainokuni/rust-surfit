@@ -1,0 +1,17 @@
+[package]
+name = "surfit"
+version = "0.1.0"
+edition = "2024"
+description = "順序も隣接関係も分からない 3 次元点群に、連続に接続したテンソル積 Bézier 曲面を当てはめるライブラリと可視化ツール"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+nalgebra = { version = "0.34", features = ["serde-serialize"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# 当てはめは数値計算が中心で、最適化しないとテストに分単位の時間がかかる。
+# 実行時検査（オーバーフローや添字）は dev の既定のまま残る。
+[profile.dev]
+opt-level = 2
