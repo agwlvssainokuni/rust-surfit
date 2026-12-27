@@ -1,7 +1,7 @@
 //! 順序も隣接関係も分からない 3 次元点群に、連続に接続したテンソル積 Bézier 曲面を当てはめる。
 //!
-//! 点の並び順などの代わりに、大まかな形と位相を表す**初期曲面**を
-//! 与える。処理は次の 3 つからなる。
+//! 点の並び順の代わりに、大まかな形と位相を表す**初期曲面**を与える。処理は次の 3 つ
+//! からなる。
 //!
 //! 1. **パラメータ化** ([`reparam`]) — 各点に、曲面上で最も近い点のパラメータを割り当てる。
 //!    最初の 1 回は初期曲面に対して行う。
@@ -28,10 +28,12 @@
 pub mod axis;
 pub mod bernstein;
 pub mod fit;
+pub mod io;
 pub mod reparam;
 pub mod samples;
 pub mod shapes;
 pub mod surface;
+pub mod viz;
 
 pub use axis::{Axis, Continuity};
 pub use fit::{FitOptions, FitResult};

@@ -85,6 +85,14 @@ impl Surface {
         Self::new(self.u.clone(), self.v.clone(), coefficients)
     }
 
+    /// すべての制御点を写した曲面を返す。
+    ///
+    /// Bézier 曲面はアフィン不変なので、`f` が回転・平行移動・拡大縮小などのアフィン変換
+    /// なら、曲面そのものを `f` で写した結果と一致する。
+    pub fn transformed(&self, f: impl Fn(&Vec3) -> Vec3) -> Result<Self, Error> {
+        self.with_coefficients(self.coefficients.iter().map(f).collect())
+    }
+
     fn expand(&mut self) {
         let (m, n) = (self.u.degree(), self.v.degree());
         let columns = self.v.free_count();
