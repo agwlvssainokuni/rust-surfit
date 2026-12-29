@@ -145,11 +145,17 @@ fn newton_step(
 
 /// 初期曲面に対するパラメータ化。
 ///
-/// まだ前回のパラメータがないので、各パッチを格子状に標本化して最も近い格子点を探し、
-/// そこから [`closest_parameter`] を始める。
+/// まだ前回のパラメータがないので、各パッチを格子状に標本化して出発点を探す。
+///
+/// 最も近い格子点から始めるだけでは足りない。細い筒のように面どうしが近いところでは、
+/// 格子点が反対側の面にあり、そこから始めた反復は近くの極小で止まってしまう。そこで、
+/// 隣のどの格子点よりも近い格子点（距離の谷）をすべて出発点として試し、最も近い点を選ぶ。
+/// 比べるのは延長を含まない曲面の上の点どうしとし、選んだ後で `domain` に従って仕上げる。
 pub fn initial_parameters(surface: &Surface, points: &[Vec3], domain: Domain) -> Vec<Param> {
     const PER_PATCH: usize = 8;
-    let centers = |axis: &crate::Axis| -> Vec<f64> {
+    const MAX_VALLEYS: usize = 12;
+    let axes = [surface.u_axis(), surface.v_axis()];
+    let [us, vs] = axes.map(|axis| -> Vec<f64> {
         axis.knots()
             .windows(2)
             .flat_map(|w| {
@@ -157,20 +163,57 @@ pub fn initial_parameters(surface: &Surface, points: &[Vec3], domain: Domain) ->
                 (0..PER_PATCH).map(move |i| start + span * (i as f64 + 0.5) / PER_PATCH as f64)
             })
             .collect()
-    };
-    let vs = centers(surface.v_axis());
-    let grid: Vec<(Param, Vec3)> = centers(surface.u_axis())
-        .into_iter()
-        .flat_map(|u| vs.iter().map(move |&v| ([u, v], surface.point(u, v))))
+    });
+    let params: Vec<Param> = us
+        .iter()
+        .flat_map(|&u| vs.iter().map(move |&v| [u, v]))
         .collect();
+    let nodes: Vec<Vec3> = params.iter().map(|&[u, v]| surface.point(u, v)).collect();
+
+    // 1 方向の両隣。閉じた方向では端と端が隣り合う。
+    let beside = |i: usize, count: usize, closed: bool| {
+        let previous = if i > 0 || closed {
+            (i + count - 1) % count
+        } else {
+            i
+        };
+        let next = if i + 1 < count || closed {
+            (i + 1) % count
+        } else {
+            i
+        };
+        [previous, i, next]
+    };
+    let (rows, columns) = (us.len(), vs.len());
+    let neighbors: Vec<Vec<usize>> = (0..nodes.len())
+        .map(|index| {
+            let near_u = beside(index / columns, rows, axes[0].is_closed());
+            let near_v = beside(index % columns, columns, axes[1].is_closed());
+            near_u
+                .iter()
+                .flat_map(|a| near_v.map(|b| a * columns + b))
+                .collect()
+        })
+        .collect();
+
     points
         .iter()
         .map(|x| {
-            let (start, _) = grid
-                .iter()
-                .min_by(|(_, a), (_, b)| (a - x).norm_squared().total_cmp(&(b - x).norm_squared()))
-                .expect("格子は空でない");
-            closest_parameter(surface, x, *start, domain)
+            let distances: Vec<f64> = nodes.iter().map(|s| (s - x).norm_squared()).collect();
+            let mut valleys: Vec<usize> = (0..nodes.len())
+                .filter(|&i| neighbors[i].iter().all(|&j| distances[i] <= distances[j]))
+                .collect();
+            valleys.sort_by(|&a, &b| distances[a].total_cmp(&distances[b]));
+            let (nearest, _) = valleys
+                .into_iter()
+                .take(MAX_VALLEYS)
+                .map(|i| {
+                    let p = closest_parameter(surface, x, params[i], Domain::Clamp);
+                    (p, (surface.point(p[0], p[1]) - x).norm_squared())
+                })
+                .min_by(|(_, a), (_, b)| a.total_cmp(b))
+                .expect("最も近い格子点は必ず谷になる");
+            closest_parameter(surface, x, nearest, domain)
         })
         .collect()
 }
@@ -192,7 +235,7 @@ pub fn reparameterize(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shapes;
+    use crate::{fit, samples, shapes};
 
     #[test]
     fn projects_onto_a_plane() {
@@ -243,5 +286,22 @@ mod tests {
             assert!(r.dot(&d.dv).abs() < 1e-6 * d.dv.norm());
             assert!((r.norm() - (radius - 2.0).abs()).abs() < 2e-2);
         }
+    }
+
+    /// 細い筒を持つ曲面で、反対側の面に対応付けてしまわないこと。
+    #[test]
+    fn a_fitted_thin_stem_can_be_parameterized_from_scratch() {
+        let points = samples::wine_glass(6, 0.5, &mut samples::Random::new(1));
+        let initial = shapes::cylinder(4.0, &samples::WINE_GLASS_BREAKS, 3, 4).unwrap();
+        let result = fit::fit(&points, initial, &fit::FitOptions::default()).unwrap();
+        let fitted = result.last();
+        let params = initial_parameters(&fitted.surface, &points, Domain::Extend);
+        let error = fit::SquaredError::measure(&fitted.surface, &points, &params);
+        assert!(
+            error.mean < 1.05 * fitted.error.mean,
+            "{:e} > {:e}",
+            error.mean,
+            fitted.error.mean
+        );
     }
 }
