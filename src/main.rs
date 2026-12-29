@@ -5,7 +5,7 @@ mod demo;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use surfit::samples::{self, Random};
+use surfit::samples::Shape;
 use surfit::shapes::{Enclosure, Kind};
 use surfit::viz::{Scene, figure, html};
 use surfit::{Domain, Error, FitOptions, FitResult, Surface, fit, io};
@@ -151,7 +151,13 @@ fn main() -> ExitCode {
         Command::Demo { out } => run_demo(&out),
         Command::Fit(args) => run_fit(&args),
         Command::Sample(args) => {
-            print!("{}", io::format_points(&sample(&args)));
+            let shape = match args.shape {
+                SampleShape::Sine => Shape::Sine,
+                SampleShape::Sphere => Shape::Sphere,
+                SampleShape::Glass => Shape::Glass,
+            };
+            let points = shape.points(args.n, args.noise, args.seed);
+            print!("{}", io::format_points(&points));
             Ok(())
         }
     };
@@ -264,17 +270,6 @@ fn initial_surface(args: &FitArgs) -> Enclosure {
         breaks: args.breaks.clone(),
         radius: args.radius,
     }
-}
-
-fn sample(args: &SampleArgs) -> Vec<surfit::Vec3> {
-    let mut random = Random::new(args.seed);
-    let mut points = match args.shape {
-        SampleShape::Sine => samples::sine_product(args.n),
-        SampleShape::Sphere => samples::sphere(10.0, args.n),
-        SampleShape::Glass => samples::wine_glass(args.n, 0.5, &mut random),
-    };
-    samples::add_noise(&mut points, args.noise, &mut random);
-    points
 }
 
 fn write(directory: &Path, name: &str, content: &str) -> Result<(), Error> {

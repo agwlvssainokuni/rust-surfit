@@ -27,6 +27,7 @@
 
 pub mod axis;
 pub mod bernstein;
+mod clock;
 pub mod fit;
 pub mod io;
 pub mod reparam;

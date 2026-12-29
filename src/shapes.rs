@@ -7,6 +7,7 @@ use crate::axis::{Axis, Continuity};
 use crate::fit::approximate;
 use crate::surface::Surface;
 use crate::{Error, Vec3};
+use serde::Deserialize;
 use std::f64::consts::TAU;
 
 /// 高さ `z` の水平な長方形。`patches` は `[x 方向, y 方向]` の分割数。
@@ -67,7 +68,8 @@ pub fn barrel(radius: f64, breaks: &[f64], degree: usize, around: usize) -> Resu
 }
 
 /// 初期曲面の種類。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     Plane,
     Cylinder,
@@ -75,7 +77,7 @@ pub enum Kind {
 }
 
 /// 点群の広がりに合わせて初期曲面を置くための指定。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Enclosure {
     pub kind: Kind,
     pub degree: usize,

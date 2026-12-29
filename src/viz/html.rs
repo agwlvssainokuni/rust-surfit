@@ -2,6 +2,7 @@
 //!
 //! ひな型 `assets/viewer.html` に計算結果を JSON として埋め込む。外部のファイルや
 //! ネットワークには依存しないので、できあがった 1 つのファイルだけで閲覧できる。
+//! [`render_extended`] は、場面を後から増やすページの土台として使う。
 
 use super::{Comparison, Scene};
 use crate::axis::Axis;
@@ -10,6 +11,7 @@ use serde::Serialize;
 
 const TEMPLATE: &str = include_str!("../../assets/viewer.html");
 const PLACEHOLDER: &str = "/*DATA*/";
+const EXTENSION: &str = "<!--EXTENSION-->";
 
 #[derive(Serialize)]
 struct Document {
@@ -17,19 +19,25 @@ struct Document {
     comparisons: Vec<ComparisonData>,
 }
 
+/// ビューアが読む形式の [`Scene`]。
 #[derive(Serialize)]
-struct SceneData {
+pub struct SceneData {
     title: String,
     description: String,
     points: Vec<f32>,
     frames: Vec<FrameData>,
     converged: bool,
+    /// 最後の反復で、点が足りず決めきれなかった自由度の数。
+    truncated: usize,
     milliseconds: f64,
 }
 
 #[derive(Serialize)]
 struct FrameData {
-    label: String,
+    /// 曲面を分割した回数。
+    stage: usize,
+    /// その段階に入ってからの反復回数。
+    iteration: usize,
     u: AxisData,
     v: AxisData,
     /// 全パッチの制御点。
@@ -69,46 +77,65 @@ struct RunData {
 
 /// ビューアの HTML を作る。
 pub fn render(scenes: &[Scene], comparisons: &[Comparison]) -> Result<String, Error> {
+    page(scenes, comparisons, "")
+}
+
+/// 場面のないビューアの末尾に、HTML の断片 `extension` を加えたページを作る。
+///
+/// 断片の中のスクリプトは、ビューアの `addScene` に [`SceneData`] を渡して場面を増やせる。
+pub fn render_extended(extension: &str) -> Result<String, Error> {
+    page(&[], &[], extension)
+}
+
+fn page(scenes: &[Scene], comparisons: &[Comparison], extension: &str) -> Result<String, Error> {
     let document = Document {
-        scenes: scenes.iter().map(scene_data).collect(),
+        scenes: scenes.iter().map(SceneData::new).collect(),
         comparisons: comparisons.iter().map(comparison_data).collect(),
     };
     let json = serde_json::to_string(&document)
         .map_err(|e| Error::invalid(format!("JSON に変換できません: {e}")))?;
     // 見出しなどに "</script>" が含まれていても、要素が途中で閉じないようにする。
-    Ok(TEMPLATE.replacen(PLACEHOLDER, &json.replace('<', "\\u003c"), 1))
+    Ok(TEMPLATE.replacen(EXTENSION, extension, 1).replacen(
+        PLACEHOLDER,
+        &json.replace('<', "\\u003c"),
+        1,
+    ))
 }
 
-fn scene_data(scene: &Scene) -> SceneData {
-    SceneData {
-        title: scene.title.clone(),
-        description: scene.description.clone(),
-        points: flatten(&scene.points),
-        frames: scene
-            .frames()
-            .map(|(label, step)| {
-                let (u, v) = (step.surface.u_axis(), step.surface.v_axis());
-                let net: Vec<Vec3> = (0..u.patches())
-                    .flat_map(|k| (0..v.patches()).map(move |l| (k, l)))
-                    .flat_map(|(k, l)| step.surface.patch(k, l).iter().copied())
-                    .collect();
-                FrameData {
-                    label,
-                    u: axis_data(u),
-                    v: axis_data(v),
-                    net: flatten(&net),
-                    params: step.params.iter().flatten().map(|&t| round(t)).collect(),
-                    mean: step.error.mean,
-                    max: step.error.max,
-                }
-            })
-            .collect(),
-        converged: scene.stages.iter().all(|r| r.converged),
-        milliseconds: scene
-            .stages
-            .iter()
-            .map(|r| r.elapsed().as_secs_f64() * 1e3)
-            .sum(),
+impl SceneData {
+    pub fn new(scene: &Scene) -> Self {
+        Self {
+            title: scene.title.clone(),
+            description: scene.description.clone(),
+            points: flatten(&scene.points),
+            frames: scene
+                .frames()
+                .map(|([stage, iteration], step)| {
+                    let (u, v) = (step.surface.u_axis(), step.surface.v_axis());
+                    let net: Vec<Vec3> = (0..u.patches())
+                        .flat_map(|k| (0..v.patches()).map(move |l| (k, l)))
+                        .flat_map(|(k, l)| step.surface.patch(k, l).iter().copied())
+                        .collect();
+                    FrameData {
+                        stage,
+                        iteration,
+                        u: axis_data(u),
+                        v: axis_data(v),
+                        net: flatten(&net),
+                        params: step.params.iter().flatten().map(|&t| round(t)).collect(),
+                        mean: step.error.mean,
+                        max: step.error.max,
+                    }
+                })
+                .collect(),
+            converged: scene.stages.iter().all(|r| r.converged),
+            truncated: scene.stages.last().map_or(0, |r| r.last().truncated),
+            milliseconds: scene
+                .stages
+                .iter()
+                .map(|r| r.elapsed().as_secs_f64() * 1e3)
+                .sum(),
+        }
     }
 }
 
@@ -172,6 +199,7 @@ mod tests {
         let title = "</script><b>場面";
         let html = render(&[Scene::new(title, "", points, result)], &[]).unwrap();
         assert!(!html.contains(PLACEHOLDER));
+        assert!(!html.contains(EXTENSION));
 
         let open = "<script id=\"data\" type=\"application/json\">";
         let start = html.find(open).unwrap() + open.len();

@@ -36,18 +36,11 @@ impl Scene {
         }
     }
 
-    /// すべての段階の状態を、見出しを付けて順に並べる。
-    fn frames(&self) -> impl Iterator<Item = (String, &Step)> {
+    /// すべての段階の状態を、`(段階, 段階の中の反復回数)` を付けて順に並べる。
+    fn frames(&self) -> impl Iterator<Item = ([usize; 2], &Step)> {
         self.stages.iter().enumerate().flat_map(|(stage, result)| {
-            result.steps.iter().enumerate().map(move |(i, step)| {
-                let label = match (stage, i) {
-                    (0, 0) => "初期曲面".to_string(),
-                    (_, 0) => format!("{stage} 回目の分割"),
-                    (0, _) => format!("反復 {i}"),
-                    _ => format!("分割後の反復 {i}"),
-                };
-                (label, step)
-            })
+            let steps = result.steps.iter().enumerate();
+            steps.map(move |(iteration, step)| ([stage, iteration], step))
         })
     }
 }

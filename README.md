@@ -1,7 +1,8 @@
 # surfit
 
 3 次元の点群に、連続に接続した Bézier 曲面を当てはめる Rust のライブラリとコマンドです。
-当てはめの過程は、ブラウザーで動くビューアと SVG の図で確かめられます。
+当てはめの過程は、ブラウザーで動くビューアと SVG の図で確かめられます。計算も含めてブラウザーの
+中で動く [ブラウザー版](#ブラウザー版) もあります。
 
 ![ワイングラスへの当てはめの過程](docs/images/glass.svg)
 
@@ -47,6 +48,19 @@ cargo run --release -- fit glass.xyz -i cylinder -p 4x4 --breaks 0,1,5,9,13
 
 反復を再生しながら、曲面・最近点への線・制御網・誤差の推移を見比べられます。ドラッグで回転、
 ホイールで拡大縮小します。1 つの HTML ファイルで完結し、ネットワークには接続しません。
+
+### ブラウザー版
+
+点群の読み込みから当てはめ、曲面の分割、結果の保存までを、ブラウザーの中で行えるページです。
+
+```sh
+rustup target add wasm32-unknown-unknown   # 最初の 1 回だけ
+cargo run -p surfit-web                    # out/web/index.html をブラウザーで開く
+```
+
+計算部分を WebAssembly にビルドし、画面と合わせて 1 つの HTML ファイルに埋め込みます。サーバーは
+要らず、ファイルを直接開けば動きます。計算はブラウザーの中で行い、点群を外部に送りません。結果は
+コマンドと同じで、保存した `surface.json` は `fit --surface` で読み込めます。
 
 ### ライブラリとして
 
@@ -150,8 +164,9 @@ $10^{-5}$ 未満です。
 | `src/shapes.rs`, `src/samples.rs` | 初期曲面と、実験用の点群 |
 | `src/viz/`, `assets/viewer.html` | 図とビューア |
 | `src/main.rs`, `src/demo.rs` | コマンドと、組み込みの実験 |
+| `web/` | ブラウザー版（WebAssembly の窓口、画面、組み立てる道具） |
 
-テストは `cargo test` で実行します。`docs/images/` の図は `demo` の出力です。
+テストは `cargo test --workspace` で実行します。`docs/images/` の図は `demo` の出力です。
 
 ## ライセンス
 

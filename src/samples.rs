@@ -1,6 +1,7 @@
 //! 実験用のデータ点を生成する。
 
 use crate::Vec3;
+use serde::Deserialize;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 /// 再現性のある小さな擬似乱数生成器（SplitMix64）。
@@ -20,6 +21,34 @@ impl Random {
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^= z >> 31;
         low + (high - low) * ((z >> 11) as f64 / (1u64 << 53) as f64)
+    }
+}
+
+/// 実験用の点群の形。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Shape {
+    /// `z = 2 sin x sin y`
+    Sine,
+    /// 半径 10 の球面
+    Sphere,
+    /// 不規則に置いた点からなるワイングラス
+    Glass,
+}
+
+impl Shape {
+    /// 測定誤差 `±noise` を加えた点群を作る。
+    ///
+    /// `n` は 1 方向の点の数。[`Shape::Glass`] では 16 区画それぞれについての数。
+    pub fn points(self, n: usize, noise: f64, seed: u64) -> Vec<Vec3> {
+        let mut random = Random::new(seed);
+        let mut points = match self {
+            Shape::Sine => sine_product(n),
+            Shape::Sphere => sphere(10.0, n),
+            Shape::Glass => wine_glass(n, 0.5, &mut random),
+        };
+        add_noise(&mut points, noise, &mut random);
+        points
     }
 }
 

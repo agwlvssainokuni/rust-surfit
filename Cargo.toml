@@ -1,3 +1,6 @@
+[workspace]
+members = ["web"]
+
 [package]
 name = "surfit"
 version = "0.1.0"
@@ -7,12 +10,30 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
-clap = { version = "4.6", features = ["derive"] }
+clap = { version = "4.6", features = ["derive"], optional = true }
 nalgebra = { version = "0.34", features = ["serde-serialize"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[features]
+default = ["cli"]
+# コマンド `surfit`。ライブラリだけを使うなら外せる。
+cli = ["dep:clap"]
+
+[[bin]]
+name = "surfit"
+path = "src/main.rs"
+required-features = ["cli"]
 
 # 当てはめは数値計算が中心で、最適化しないとテストに分単位の時間がかかる。
 # 実行時検査（オーバーフローや添字）は dev の既定のまま残る。
 [profile.dev]
 opt-level = 2
+
+# ブラウザー版の wasm。HTML に埋め込むので小さくする。
+[profile.web]
+inherits = "release"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

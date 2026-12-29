@@ -123,19 +123,20 @@ tr[aria-current] td { background: var(--wash); }
 .tooltip b { font-variant-numeric: tabular-nums; }
 .tooltip em { font-style: normal; color: var(--text-secondary); }
 [hidden] { display: none !important; }
+.empty .bar, .empty .workspace { visibility: hidden; }
 @media (max-width: 900px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
   canvas { height: 52vh; }
 }
 </style>
 </head>
-<body>
+<body class="empty">
 <div class="page">
   <h1>点群への曲面の当てはめ</h1>
-  <p class="note">点と曲面の対応付けと、制御点の計算を交互に繰り返して、連続に接続した Bézier 曲面を点群に収束させる過程です。</p>
+  <p class="note" id="intro">点と曲面の対応付けと、制御点の計算を交互に繰り返して、連続に接続した Bézier 曲面を点群に収束させる過程です。</p>
 
   <div class="bar">
-    <label>場面 <select id="scene"></select></label>
+    <label><span id="scene-label">場面</span> <select id="scene"></select></label>
     <span class="note" id="description"></span>
   </div>
 
@@ -163,7 +164,7 @@ tr[aria-current] td { background: var(--wash); }
       </div>
     </div>
 
-    <div class="side">
+    <div class="side" id="side">
       <div class="card tiles">
         <div class="tile"><span>平均二乗誤差</span><b id="mean"></b></div>
         <div class="tile"><span>最大二乗誤差</span><b id="max"></b></div>
@@ -244,6 +245,22 @@ function combine(net, offset, bu, bv, out, at) {
     x += w * net[c++]; y += w * net[c++]; z += w * net[c++];
   }
   out[at] = x; out[at + 1] = y; out[at + 2] = z;
+}
+
+/** `axis`（"u" か "v"）方向の `patch` 番目のパッチを位置 `at` で横切る線。 */
+function isoline(frame, net, { axis, patch, at }) {
+  const [m, n] = [frame.u.degree, frame.v.degree];
+  const [K, L] = [frame.u.spans.length, frame.v.spans.length];
+  const across = axis === "u" ? L : K, R = 24;
+  const out = new Float32Array(across * R * 6), p = [0, 0, 0];
+  for (let other = 0; other < across; other++) for (let i = 0; i <= R; i++) {
+    const [k, l, s, t] = axis === "u" ? [patch, other, at, i / R] : [other, patch, i / R, at];
+    combine(net, (k * L + l) * (m + 1) * (n + 1) * 3, bernstein(m, s), bernstein(n, t), p, 0);
+    const start = (other * R + i) * 6;
+    if (i < R) out.set(p, start);
+    if (i > 0) out.set(p, start - 3);
+  }
+  return out;
 }
 
 /** 分割の仕方だけで決まる、頂点のつながり方。 */
@@ -499,6 +516,11 @@ function draw() {
   if (on.lines) lines("lines", segments(g.positions, g.shape.lines), "--mesh-line", 1, 3e-3);
   if (on.borders) lines("borders", segments(g.positions, g.shape.borders), "--mesh-border", 1.8, 5e-3);
   if (on.net) lines("net", segments(g.net, g.shape.net), "--series-3", 1.4, 5e-3);
+  if (current.preview && g.shape.key === geometryAt(current.scene.frames.length - 1).shape.key) {
+    const pairs = isoline(current.scene.frames[current.frame], g.net, current.preview);
+    behind(() => lines("preview", pairs, "--series-2", 3, 7e-3, 0.45));
+    lines("preview", pairs, "--series-2", 3, 7e-3);
+  }
   if (on.residuals) {
     const pairs = new Float32Array(points.length * 2);
     for (let i = 0; i < points.length; i += 3) {
@@ -620,12 +642,18 @@ function fillTable(table, headers, rows) {
 
 /* ---------- 画面の状態 ---------- */
 
-const current = { scene: null, frame: 0, points: null, geometry: null, bounds: null, range: [1e-3, 1], cache: [], chart: null, motion: 0 };
+const current = { scene: null, frame: 0, points: null, geometry: null, bounds: null, range: [1e-3, 1], cache: [], chart: null, motion: 0, preview: null };
+
+function labelOf({ stage, iteration }) {
+  if (iteration === 0) return stage === 0 ? "初期曲面" : `${stage} 回目の分割`;
+  return `${stage === 0 ? "" : "分割後の"}反復 ${iteration}`;
+}
 
 function openScene(index, frame = 0) {
   stop();
   const scene = DATA.scenes[index];
   Object.assign(current, { scene, index, points: Float32Array.from(scene.points), cache: [], geometry: null });
+  document.body.classList.remove("empty");
   $("scene").value = index;
   $("description").textContent = scene.description;
   $("count").textContent = (scene.points.length / 3).toLocaleString("ja-JP");
@@ -644,7 +672,7 @@ function openScene(index, frame = 0) {
   $("scale-low").textContent = String(current.range[0]) + " 以下";
   $("scale-high").textContent = String(current.range[1]);
 
-  const marks = scene.frames.flatMap((f, at) => (at > 0 && f.label.endsWith("分割") ? [{ at, label: "分割" }] : []));
+  const marks = scene.frames.flatMap((f, at) => (f.stage > 0 && f.iteration === 0 ? [{ at, label: "分割" }] : []));
   current.chart = lineChart({
     title: "平均二乗誤差と最大二乗誤差の推移", width: 316, height: 210, first: 0, marks, onPick: (i) => { stop(); showFrame(i); },
     series: [
@@ -654,9 +682,17 @@ function openScene(index, frame = 0) {
   });
   $("history").replaceChildren(current.chart.node);
   const iterations = scene.frames.length - 1 - marks.length;
-  $("outcome").textContent = `${iterations} 回の反復で${scene.converged ? "収束" : "打ち切り（未収束）"}。計算時間 ${scene.milliseconds.toFixed(0)} ミリ秒。`;
-  fillTable($("history-table"), ["", "平均二乗誤差", "最大二乗誤差"], scene.frames.map((f) => [f.label, formatted(f.mean), formatted(f.max)]));
+  $("outcome").textContent = `${iterations} 回の反復で${scene.converged ? "収束" : "打ち切り（未収束）"}。計算時間 ${scene.milliseconds.toFixed(0)} ミリ秒。`
+    + (scene.truncated ? `点が足りず決めきれない自由度が ${scene.truncated} 個あり、そこは直前の形を保っています。` : "");
+  fillTable($("history-table"), ["", "平均二乗誤差", "最大二乗誤差"], scene.frames.map((f) => [labelOf(f), formatted(f.mean), formatted(f.max)]));
   showFrame(Math.min(frame, scene.frames.length - 1), false);
+  document.dispatchEvent(new Event("sceneopen"));
+}
+/** 場面を選択肢に加え、その番号を返す。 */
+function addScene(scene) {
+  const index = DATA.scenes.push(scene) - 1;
+  $("scene").append(element("option", { value: index }, scene.title));
+  return index;
 }
 function geometryAt(i) {
   return (current.cache[i] ??= geometry(current.scene.frames[i], current.points));
@@ -666,9 +702,9 @@ function showFrame(i, animate = true) {
   const frame = scene.frames[i];
   current.frame = i;
   $("frame").value = i;
-  $("frame").setAttribute("aria-valuetext", frame.label);
+  $("frame").setAttribute("aria-valuetext", labelOf(frame));
   $("position").textContent = `${i} / ${scene.frames.length - 1}`;
-  $("frame-label").textContent = frame.label;
+  $("frame-label").textContent = labelOf(frame);
   $("mean").replaceChildren(formatted(frame.mean));
   $("max").replaceChildren(formatted(frame.max));
   $("patches").textContent = `${frame.u.spans.length} × ${frame.v.spans.length}`;
@@ -771,9 +807,12 @@ for (const comparison of DATA.comparisons) {
 }
 $("comparison-section").hidden = DATA.comparisons.length === 0;
 
-DATA.scenes.forEach((scene, i) => $("scene").append(element("option", { value: i }, scene.title)));
-const [scene, frame] = location.hash.slice(1).split("/").map(Number);
-openScene(DATA.scenes[scene] ? scene : 0, frame > 0 ? frame : 0);
+DATA.scenes.splice(0).forEach(addScene);
+if (DATA.scenes.length > 0) {
+  const [scene, frame] = location.hash.slice(1).split("/").map(Number);
+  openScene(DATA.scenes[scene] ? scene : 0, frame > 0 ? frame : 0);
+}
 </script>
+<!--EXTENSION-->
 </body>
 </html>

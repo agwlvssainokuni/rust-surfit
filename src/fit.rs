@@ -1,11 +1,12 @@
 //! 制御点の計算と、全体の反復。
 
+use crate::clock::Instant;
 use crate::reparam::{self, Domain, Param};
 use crate::surface::Surface;
 use crate::{Error, Vec3};
 use nalgebra::{DMatrix, Dyn, OMatrix, U3};
 use serde::Serialize;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// 当てはめの設定。
 #[derive(Debug, Clone)]
