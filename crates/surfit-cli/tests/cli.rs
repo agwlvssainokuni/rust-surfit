@@ -47,6 +47,13 @@ fn read_surface(directory: &Path) -> Surface {
 }
 
 #[test]
+fn reports_its_version_under_the_command_name() {
+    let output = surfit(&["--version"]);
+    let expected = concat!("surfit ", env!("CARGO_PKG_VERSION"), "\n");
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
+}
+
+#[test]
 fn fits_a_sampled_glass_and_writes_every_output() {
     let directory = workspace("glass");
     let points = sample(&directory, &["glass", "-n", "4", "--noise", "0.05"]);

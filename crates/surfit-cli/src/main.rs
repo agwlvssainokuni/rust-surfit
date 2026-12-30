@@ -28,7 +28,7 @@ use surfit::{Domain, FitResult, Job, points};
 use surfit_view::{Scene, figure, report};
 
 #[derive(Parser)]
-#[command(version, about, arg_required_else_help = true)]
+#[command(name = "surfit", version, about, arg_required_else_help = true)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
