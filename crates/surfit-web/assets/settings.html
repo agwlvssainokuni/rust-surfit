@@ -1,0 +1,49 @@
+  <form class="card settings" id="settings">
+    <div class="groups">
+      <fieldset>
+        <legend>点群</legend>
+        <label class="field"><span>データ</span>
+          <select name="source">
+            <option value="glass">ワイングラス</option>
+            <option value="sine">波形の面</option>
+            <option value="sphere">球面</option>
+            <option value="file">ファイルから読み込む</option>
+          </select></label>
+        <div class="field" data-for="file"><span>ファイル</span>
+          <span class="pair"><button type="button" id="choose">選択…</button><span id="file-name">未選択</span></span></div>
+        <input type="file" id="file" accept=".xyz,.txt,.csv,.pts,.asc,text/*" hidden>
+        <p class="note" data-for="file">1 行に 1 点の x y z を、空白かカンマで区切ったテキストです。この枠にドロップしても読み込めます。</p>
+        <label class="field" data-for="sample"><span id="count-label">点の数</span><input type="number" name="n" min="2" max="60" step="1" required></label>
+        <label class="field" data-for="sample"><span>測定誤差 ±</span><input type="number" name="noise" min="0" step="any" required value="0"></label>
+        <label class="field" data-for="sample"><span>乱数の種</span><input type="number" name="seed" min="0" step="1" required value="1"></label>
+      </fieldset>
+      <fieldset>
+        <legend>初期曲面</legend>
+        <label class="field"><span>形</span>
+          <select name="kind">
+            <option value="plane">平面（地形など）</option>
+            <option value="cylinder">円筒（筒状の物体）</option>
+            <option value="barrel">樽（閉じた物体）</option>
+          </select></label>
+        <label class="field"><span id="axis-label">中心軸</span>
+          <select name="axis"><option value="0">x</option><option value="1">y</option><option value="2" selected>z</option></select></label>
+        <div class="field"><span id="patches-label">パッチ数</span>
+          <span class="pair"><input type="number" name="k" min="1" max="24" step="1" required aria-label="1 つ目の方向のパッチ数">×<input type="number" name="l" min="1" max="24" step="1" required aria-label="2 つ目の方向のパッチ数"></span></div>
+        <label class="field" data-for="tube"><span>高さの境目</span><input type="text" name="breaks" placeholder="等分（例: 0, 1, 5, 9, 13）" autocomplete="off"></label>
+        <label class="field" data-for="tube"><span>半径</span><input type="number" name="radius" min="0" step="any" placeholder="点群を囲む大きさ"></label>
+      </fieldset>
+      <fieldset>
+        <legend>当てはめ</legend>
+        <label class="field"><span>次数</span><input type="number" name="degree" min="3" max="7" step="1" required value="3"></label>
+        <label class="field"><span>収束の判定</span><input type="number" name="tolerance" min="0" step="any" required value="0.00001"></label>
+        <label class="field"><span>反復の上限</span><input type="number" name="limit" min="1" max="1000" step="1" required value="100"></label>
+        <label class="check"><input type="checkbox" name="fixed"> 縁を初期曲面の位置に固定する</label>
+        <label class="check"><input type="checkbox" name="clamp"> 縁の外側の点を、縁の上に対応付ける</label>
+      </fieldset>
+    </div>
+    <div class="actions">
+      <button class="primary" id="run">当てはめる</button>
+      <button type="button" id="cancel" disabled>中止</button>
+      <span id="status" role="status"></span>
+    </div>
+  </form>

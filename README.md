@@ -55,7 +55,7 @@ cargo run --release -- fit glass.xyz -i cylinder -p 4x4 --breaks 0,1,5,9,13
 
 ```sh
 rustup target add wasm32-unknown-unknown   # 最初の 1 回だけ
-cargo run -p surfit-web                    # out/web/index.html をブラウザーで開く
+cargo xtask web                            # out/web/index.html をブラウザーで開く
 ```
 
 計算部分を WebAssembly にビルドし、画面と合わせて 1 つの HTML ファイルに埋め込みます。サーバーは
@@ -92,7 +92,7 @@ $$(S - x_r) \cdot S_u = 0, \qquad (S - x_r) \cdot S_v = 0$$
 持ちます。2 回目以降は、前回の値から出発するので数回で収束します。
 
 パラメータはパッチを通した値で持つので、反復の途中で隣のパッチへ移ることもできます。距離が
-必ず減るように、歩幅の調整なども加えています（`src/reparam.rs`）。
+必ず減るように、歩幅の調整なども加えています（`reparam.rs`）。
 
 ### 2. 制御点の計算
 
@@ -106,7 +106,7 @@ $$c = \frac{\alpha c^- + \beta c^+}{\alpha + \beta}$$
 
 継ぎ目の制御点は隣から決まるので、未知数から除いて重み関数 $N_i$ に織り込みます。すると、
 1 枚のときと同じ式で全パッチを同時に解けます。この関係は $u$ 方向と $v$ 方向のテンソル積で
-書けるので、4 枚が集まる角や、筒状に閉じた曲面も特別扱いが要りません（`src/axis.rs`）。
+書けるので、4 枚が集まる角や、筒状に閉じた曲面も特別扱いが要りません（`axis.rs`）。
 
 特定の制御点を固定する場合は、その分を右辺に移して残りだけを解きます。
 
@@ -154,19 +154,33 @@ $10^{-5}$ 未満です。
 
 ## 構成
 
-| 場所 | 内容 |
-|---|---|
-| `src/bernstein.rs` | Bernstein 多項式と細分割 |
-| `src/axis.rs` | 1 方向の分割と連続条件 |
-| `src/surface.rs` | 曲面の評価と分割 |
-| `src/reparam.rs` | パラメータ化 |
-| `src/fit.rs` | 制御点の計算と全体の反復 |
-| `src/shapes.rs`, `src/samples.rs` | 初期曲面と、実験用の点群 |
-| `src/viz/`, `assets/viewer.html` | 図とビューア |
-| `src/main.rs`, `src/demo.rs` | コマンドと、組み込みの実験 |
-| `web/` | ブラウザー版（WebAssembly の窓口、画面、組み立てる道具） |
+手法、見せ方、使う入口を別のクレートに分けています。依存は下から上への一方向です。
 
-テストは `cargo test --workspace` で実行します。`docs/images/` の図は `demo` の出力です。
+| 場所 | 内容 | 依存先 |
+|---|---|---|
+| `crates/surfit` | 手法のライブラリ。計算だけを行い、ファイルや時計などの環境には触れない | |
+| `crates/surfit-view` | 静止図（SVG）と、対話的に見るビューアのページ | `surfit` |
+| `crates/surfit-cli` | コマンド `surfit` と、組み込みの実験 | `surfit`, `surfit-view` |
+| `crates/surfit-web` | ブラウザー版。計算の窓口（WebAssembly）と、条件を選ぶ画面 | `surfit`, `surfit-view` |
+| `xtask` | ブラウザー版を 1 つの HTML に組み立てる、開発用の道具 | `surfit-view` |
+
+`crates/surfit/src/` の中は次のとおりです。
+
+| ファイル | 内容 |
+|---|---|
+| `bernstein.rs` | Bernstein 多項式と細分割 |
+| `axis.rs` | 1 方向の分割と連続条件 |
+| `surface.rs` | 曲面の評価と分割 |
+| `reparam.rs` | パラメータ化 |
+| `fit.rs` | 制御点の計算と全体の反復 |
+| `shapes.rs` | 初期曲面 |
+| `job.rs` | 条件の指定から当てはめまでの一連の手順。コマンドとブラウザー版が共に使う |
+| `points.rs`, `samples.rs` | 点群のテキスト形式と、実験用の点群 |
+
+ビューアは `crates/surfit-view/assets/` にあり、`demo` と `fit` が出力するページと、ブラウザー版が
+同じものを使います。それぞれのページは、`page.rs` の `Page` に自分の部品を加えて作ります。
+
+テストは `cargo test` で実行します。`docs/images/` の図は `demo` の出力です。
 
 ## ライセンス
 

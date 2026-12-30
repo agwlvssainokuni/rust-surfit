@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点群への曲面の当てはめ</title>
+<style>
+{{style}}</style>
+</head>
+<body>
+<main class="page">
+  <h1>点群への曲面の当てはめ</h1>
+  <p class="note">{{intro}}</p>
+
+{{above}}
+  <section class="viewer empty" id="viewer">
+    <div class="bar">
+      <label>{{list}} <select id="scene"></select></label>
+      <span class="note" id="description"></span>
+    </div>
+
+    <div class="workspace">
+      <div class="card">
+        <div class="stage">
+          <canvas id="view" tabindex="0" aria-label="点群と曲面の 3 次元表示。ドラッグまたは矢印キーで回転、ホイールまたは + と - で拡大縮小、0 で視点を戻す。"></canvas>
+          <div class="overlay"><strong id="frame-label"></strong></div>
+          <div class="scale" id="scale">曲面までの距離<i></i><div><span id="scale-low"></span><span id="scale-high"></span></div></div>
+          <p class="overlay" id="no-webgl" hidden>このブラウザーでは WebGL2 が使えないため、3 次元表示を省略しています。</p>
+        </div>
+        <div class="transport">
+          <button id="play" type="button">再生</button>
+          <input id="frame" type="range" min="0" step="1" aria-label="反復">
+          <output id="position"></output>
+        </div>
+        <div class="toggles" id="toggles">
+          <label><input type="checkbox" name="mesh" checked> 曲面</label>
+          <label><input type="checkbox" name="lines" checked> 格子線</label>
+          <label><input type="checkbox" name="borders" checked> <i class="key" style="border-color:var(--mesh-border)"></i>パッチの境目</label>
+          <label><input type="checkbox" name="points" checked> <i class="key dot" style="background:var(--series-1)"></i>データ点</label>
+          <label><input type="checkbox" name="residuals" checked> <i class="key" style="border-color:var(--series-2)"></i>最近点への線</label>
+          <label><input type="checkbox" name="net"> <i class="key" style="border-color:var(--series-3)"></i>制御網</label>
+          <button id="reset" type="button">視点を戻す</button>
+        </div>
+      </div>
+
+      <div class="side">
+        <div class="card tiles">
+          <div class="tile"><span>平均二乗誤差</span><b id="mean"></b></div>
+          <div class="tile"><span>最大二乗誤差</span><b id="max"></b></div>
+          <div class="tile"><span>パッチ</span><b id="patches"></b></div>
+          <div class="tile"><span>データ点</span><b id="count"></b></div>
+        </div>
+        <figure class="card chart" style="margin:0">
+          <h3>収束の様子</h3>
+          <div id="history"></div>
+          <p class="note" id="outcome" style="font-size:12px"></p>
+          <details><summary>数値を表で見る</summary><div class="scroll"><table id="history-table"></table></div></details>
+        </figure>
+{{aside}}      </div>
+    </div>
+  </section>
+
+{{below}}</main>
+{{data}}<script>
+"use strict";
+{{script}}</script>
+</body>
+</html>

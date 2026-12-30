@@ -1,0 +1,14 @@
+        <section class="card split" id="split" aria-labelledby="split-title">
+          <h3 id="split-title">曲面の分割</h3>
+          <label class="field"><span>方向</span><select id="split-axis"><option value="u"></option><option value="v"></option></select></label>
+          <label class="field"><span>パッチ</span><select id="split-patch"></select></label>
+          <label class="field"><span>位置</span><span class="pair"><input type="range" id="split-at" min="0.05" max="0.95" step="0.05" value="0.5"><output id="split-value">0.5</output></span></label>
+          <button type="button" id="split-continue">分割して続ける</button>
+          <button type="button" id="split-restart">分割して最初からやり直す</button>
+          <p class="note">この枠を操作している間、新しい境目をオレンジの線で示します。多くの場合は続けるほうが早く済みます。元の分割が粗すぎて誤差が残るときは、最初からやり直してみてください。</p>
+        </section>
+        <section class="card split" aria-labelledby="save-title">
+          <h3 id="save-title">保存</h3>
+          <button type="button" id="save-surface">曲面（surface.json）</button>
+          <button type="button" id="save-points">点群（points.xyz）</button>
+        </section>

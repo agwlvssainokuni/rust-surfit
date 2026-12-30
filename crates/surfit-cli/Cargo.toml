@@ -1,0 +1,19 @@
+[package]
+name = "surfit-cli"
+description = "点群に Bézier 曲面を当てはめ、過程と結果を可視化するコマンド"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "surfit"
+path = "src/main.rs"
+# ライブラリ surfit の文書と出力先が重なるため、コマンドの文書は作らない。
+doc = false
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+surfit.workspace = true
+surfit-view.workspace = true

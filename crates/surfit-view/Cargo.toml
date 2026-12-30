@@ -1,0 +1,12 @@
+[package]
+name = "surfit-view"
+description = "surfit の当てはめの過程と結果の可視化"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+surfit.workspace = true

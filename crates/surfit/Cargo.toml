@@ -1,0 +1,14 @@
+[package]
+name = "surfit"
+description = "順序も隣接関係も分からない 3 次元点群に、連続に接続したテンソル積 Bézier 曲面を当てはめるライブラリ"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nalgebra.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

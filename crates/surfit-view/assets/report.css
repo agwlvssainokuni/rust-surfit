@@ -1,0 +1,2 @@
+h2 { font-size: 16px; margin: 40px 0 4px; }
+.comparisons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; margin-top: 14px; }
